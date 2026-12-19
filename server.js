@@ -15,7 +15,7 @@ import { errorHandler } from "./middlewares/errorMiddleware.js";
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 8000;
+const PORT = process.env.PORT || 8001;
 let isShuttingDown = false;
 
 app.use(helmet());
