@@ -1,5 +1,5 @@
 import {
-  getAllUsersFromDB,
+  getUsersPageFromDB,
   findUserById,
   createUserInDB,
   updateUserInDB,
@@ -10,58 +10,60 @@ import bcrypt from "bcrypt";
 import redis, { invalidateUsersCache } from "../config/redis.js";
 
 export const getUsers = async (req, res) => {
-  try {
-    const cachedUsers = await redis.get("users:all");
-    if (cachedUsers !== null) {
-      return res.json(JSON.parse(cachedUsers));
-    }
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+  const version = await redis.get("users:list:version").catch(() => null) || "0";
+  const cacheKey = `users:list:${version}:${page}:${limit}`;
 
-    const users = await getAllUsersFromDB();
-    await redis.set("users:all", JSON.stringify(users), "EX", 60);
-    return res.json(users);
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return res.json(JSON.parse(cached));
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    console.warn(`⚠️ Redis read failed; using MongoDB: ${error.message}`);
   }
+
+  const { users, total } = await getUsersPageFromDB((page - 1) * limit, limit);
+  const result = { data: users, pagination: { page, limit, total, pages: Math.ceil(total / limit) } };
+  try {
+    await redis.set(cacheKey, JSON.stringify(result), "EX", 60);
+  } catch (error) {
+    console.warn(`⚠️ Redis write failed; response served from MongoDB: ${error.message}`);
+  }
+  return res.json(result);
 };
 
 // Get single user by ID
 export const getUserById = async (req, res) => {
-  try {
     const user = await findUserById(req.params.id);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
     res.json(user);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
 };
 
 // Create user
 export const createUser = async (req, res) => {
-  try {
     const { name, email, password, role } = req.body;
     if (!name || !email || !password) {
       return res.status(400).json({ message: "Name, email, and password are required" });
     }
+    if (typeof email !== "string") {
+      return res.status(400).json({ message: "Email must be a string" });
+    }
 
-    const existingUser = await findUserByEmail(email);
+    const existingUser = await findUserByEmail(email.trim().toLowerCase());
     if (existingUser) {
-      return res.status(400).json({ message: "User already exists with this email" });
+      return res.status(409).json({ message: "User already exists with this email" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = await createUserInDB(name, email, hashedPassword, role);
     await invalidateUsersCache();
     res.status(201).json(newUser);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
 };
 
 // Update user
 export const updateUser = async (req, res) => {
-  try {
     const { name, email, role } = req.body;
     const updatedUser = await updateUserInDB(req.params.id, name, email, role);
     if (!updatedUser) {
@@ -69,21 +71,14 @@ export const updateUser = async (req, res) => {
     }
     await invalidateUsersCache();
     res.json(updatedUser);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
 };
 
 // Delete user
 export const deleteUser = async (req, res) => {
-  try {
     const deletedUser = await deleteUserInDB(req.params.id);
     if (!deletedUser) {
       return res.status(404).json({ message: "User not found" });
     }
     await invalidateUsersCache();
     res.json({ message: "User deleted successfully" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
 };

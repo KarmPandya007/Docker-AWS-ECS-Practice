@@ -1,35 +1,18 @@
-# services:
-#   backend:
-#     build: .
-#     container_name: mybackend
-#     ports:
-#       - "8000:8000"
-#     environment:
-#       PORT: 8000
-#       MONGO_URI: "mongodb://mongo:27017/mydatabase"  
-#     depends_on:
-#       - mongo
-#     networks:
-#       - mynetwork
-
-#   mongo:
-#     image: mongo:7.0
-#     container_name: mydb
-#     volumes:
-#       - mongo_data:/data/db
-#     networks:
-#       - mynetwork
-      
-# volumes: 
-#   mongo_data:
-
-# networks:
-#   mynetwork:
-#     driver: bridge 
-
 
 services:
-  redis:
-    image: redis
+  app:
+    build: .
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${PORT:-8000}:8000"
+    environment:
+      PORT: 8000
+      MONGO_URI: ${MONGO_URI:?Set MONGO_URI in your .env file}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your .env file}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+    depends_on:
+      redis:
+        condition: service_started
+
+  redis:
+    image: redis:7-alpine
