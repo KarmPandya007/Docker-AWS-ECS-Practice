@@ -1,9 +1,18 @@
 export const errorHandler = (err, req, res, next) => {
-  const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  let statusCode = err.statusCode || err.status || 500;
+  let message = "Internal server error";
 
-  res.status(statusCode).json({
-    success: false,
-    message: err.message || "Server Error",
-    stack: process.env.NODE_ENV === "production" ? null : err.stack,
-  });
+  if (err.name === "ValidationError" || err.name === "CastError") {
+    statusCode = 400;
+    message = "Invalid request data";
+  } else if (err.code === 11000) {
+    statusCode = 409;
+    message = "A user with that email already exists";
+  } else if (statusCode < 500) {
+    message = err.message;
+  }
+
+  console.error(err);
+
+  res.status(statusCode).json({ success: false, message });
 };

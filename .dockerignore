@@ -1,9 +1,4 @@
 node_modules
-npm-debug.log
 .env
-.env.*
 .git
-.gitignore
-README.md
-commands.txt
-scripts
+npm-debug.log

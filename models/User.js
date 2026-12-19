@@ -21,7 +21,7 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ["admin", "manager", "member", "members", "memebers"],
+        values: ["admin", "manager", "member"],
         message: "{VALUE} is not a valid role",
       },
       default: "member",
@@ -33,6 +33,9 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Supports the default user-list ordering and its stable tie-breaker.
+userSchema.index({ createdAt: -1, _id: -1 });
 
 userSchema.set("toJSON", {
   virtuals: true,
@@ -59,6 +62,14 @@ export const getAllUsersFromDB = async () => {
   return await User.find().select("-password").sort({ createdAt: -1 });
 };
 
+export const getUsersPageFromDB = async (skip, limit) => {
+  const [users, total] = await Promise.all([
+    User.find().select("-password").sort({ createdAt: -1 }).skip(skip).limit(limit),
+    User.countDocuments(),
+  ]);
+  return { users, total };
+};
+
 export const createUserInDB = async (name, email, password, role = "member") => {
   const user = await User.create({ name, email, password, role });
   const userObject = user.toObject();
@@ -72,7 +83,11 @@ export const updateUserInDB = async (id, name, email, role) => {
   if (email) updateData.email = email;
   if (role) updateData.role = role;
 
-  return await User.findByIdAndUpdate(id, updateData, { new: true }).select("-password");
+  return await User.findByIdAndUpdate(id, updateData, {
+    new: true,
+    runValidators: true,
+    context: "query",
+  }).select("-password");
 };
 
 export const deleteUserInDB = async (id) => {

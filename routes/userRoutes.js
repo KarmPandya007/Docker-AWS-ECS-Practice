@@ -6,19 +6,14 @@ import {
   updateUser,
   deleteUser,
 } from "../controllers/userController.js";
-import { protect } from "../middlewares/authMiddleware.js";
-import { registerUser, loginUser, logoutUser } from "../controllers/authController.js";
+import { protect, requireAdmin, requireSelfOrAdmin } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
-router.post("/register", registerUser);
-router.post("/login", loginUser);
-router.post("/logout", logoutUser);
-
-router.get("/", protect, getUsers);
-router.get("/:id", protect, getUserById);
-router.post("/", protect, createUser);
-router.put("/:id", protect, updateUser);
-router.delete("/:id", protect, deleteUser);
+router.get("/", protect, requireAdmin, getUsers);
+router.get("/:id", protect, requireSelfOrAdmin, getUserById);
+router.post("/", protect, requireAdmin, createUser);
+router.put("/:id", protect, requireAdmin, updateUser);
+router.delete("/:id", protect, requireAdmin, deleteUser);
 
 export default router;
