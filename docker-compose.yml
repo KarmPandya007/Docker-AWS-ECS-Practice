@@ -1,3 +1,4 @@
+
 services:
   app:
     build: .
@@ -5,28 +6,13 @@ services:
       - "${PORT:-8000}:8000"
     environment:
       PORT: 8000
-      MONGO_URI: mongodb://mongo:27017/express-redis-starter
+      MONGO_URI: ${MONGO_URI:?Set MONGO_URI in your .env file}
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your .env file}
       CORS_ORIGIN: ${CORS_ORIGIN:-}
     depends_on:
-      mongo:
-        condition: service_healthy
       redis:
         condition: service_started
 
-  mongo:
-    image: mongo:7
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   redis:
     image: redis:7-alpine
-
-volumes:
-  mongo_data:

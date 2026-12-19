@@ -54,9 +54,6 @@ app.use((req, res) => res.status(404).json({ message: "Route not found" }));
 app.use(errorHandler);
 
 const startServer = async () => {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    throw new Error("JWT_SECRET must be set to a random value of at least 32 characters");
-  }
   await connectDB();
   // Redis is an optimization; API reads and writes continue through MongoDB if it is down.
   try {
@@ -65,7 +62,7 @@ const startServer = async () => {
   } catch (error) {
     console.warn(`⚠️ Redis unavailable; continuing without cache: ${error.message}`);
   }
-  const httpServer = app.listen(PORT, () => console.log(`🚀 Server listening on port ${PORT}`));
+  const httpServer = app.listen(PORT, () => console.log(`🚀 Server listening on port http://localhost:${PORT}`));
   const shutdown = (signal) => {
     isShuttingDown = true;
     console.log(`${signal} received; shutting down`);
