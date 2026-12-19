@@ -3,7 +3,7 @@ services:
   app:
     build: .
     ports:
-      - "${PORT:-8000}:8000"
+      - "127.0.0.1:${PORT:-8000}:8000"
     environment:
       PORT: 8000
       MONGO_URI: ${MONGO_URI:?Set MONGO_URI in your .env file}
