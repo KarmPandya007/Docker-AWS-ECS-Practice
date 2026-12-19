@@ -1,0 +1,61 @@
+name: Deploy Staging to EC2
+
+on:
+  push:
+    branches:
+      - staging
+
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: true
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build check
+        run: npm run build
+
+      - name: Run tests
+        run: npm test
+
+      - name: Deploy staging to EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script_stop: true
+          script: |
+            cd /var/www/docker-aws-ecs-practice/staging
+
+            git pull --ff-only origin staging
+
+            sudo docker compose up -d --build --remove-orphans
+
+            for i in {1..12}; do
+              if sudo docker compose exec -T app node -e 'fetch("http://127.0.0.1:8000/health/ready").then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))'; then
+                echo "Staging deployment successful!"
+                exit 0
+              fi
+              sleep 5
+            done
+
+            echo "Staging health check failed. Container logs:"
+            sudo docker compose logs --tail=100 app
+            exit 1
